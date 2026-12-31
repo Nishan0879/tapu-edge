@@ -30,7 +30,7 @@ Hold the `` ` `` key (below Esc) and slide one finger along an edge.
 - Hold Shift for fine control.
 - A quick tap on `` ` `` still types the character.
 - An edge can also zoom or switch desktops. A corner can also play or pause, take a screenshot or show the desktop.
-- If Tapu is open, slides show in its island.
+- Slides show at the edge of the screen. If you use Tapu, you can show them in its island instead.
 - You can change every edge and corner, the edge width and the speed, or turn off the trigger key.
 
 ## How it works
@@ -52,7 +52,7 @@ sh build.sh
 
 ## Status
 
-Version 0.3, an early release. The finger logic, the decoder and the windows were tested automatically. More testing on real laptops is needed. If an edge does not work, click "Copy details" in the window and paste the text in an issue.
+Version 0.3.1, an early release. The finger logic, the decoder and the windows were tested automatically. More testing on real laptops is needed. If an edge does not work, click "Copy details" in the window and paste the text in an issue.
 
 ## Credit
 

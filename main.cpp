@@ -27,7 +27,7 @@ enum { WM_TRAY = WM_APP + 1, WM_BRIGHT, WM_MEDIA, WM_SHOWME, WM_NOTAPU };
 enum { ID_COMBO = 100, ID_TAP = 106, ID_WIDTH = 110, ID_SPEED, ID_BOTTOM, ID_KEY, ID_ISLAND, ID_LOGIN, ID_COPY, ID_OPEN = 200, ID_PAUSE, ID_QUIT, ID_NEW };
 enum { T_HUD = 1, T_WATCH, T_DEMO };
 
-struct Settings { DWORD act[4] = {BRIGHT, VOLUME, TABS, MEDIA}, width = 9, speed = 100, tap[2] = {TAP_TAPU, TAP_MUTE}, bottom = 0, key = 1, island = 1; } set;
+struct Settings { DWORD act[4] = {BRIGHT, VOLUME, TABS, MEDIA}, width = 9, speed = 100, tap[2] = {TAP_TAPU, TAP_MUTE}, bottom = 0, key = 1, island = 0; } set;
 bool paused = false, demo = false;
 HINSTANCE inst; HWND mainWnd, hudWnd; HANDLE wake; UINT taskbarMsg;
 Gesture gest; Volume vol;
@@ -39,7 +39,7 @@ double now() { static LARGE_INTEGER f; LARGE_INTEGER c; if (!f.QuadPart) QueryPe
 // ---------- saved settings ----------
 const wchar_t *KEY = L"Software\\TapuEdge", *OLD_KEY = L"Software\\Kinara", *RUN = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 struct Item { const wchar_t* n; DWORD* v; DWORD lo, hi; };
-std::vector<Item> items() { return {{L"Left", &set.act[LEFT], 0, ACTIONS - 1}, {L"Right", &set.act[RIGHT], 0, ACTIONS - 1}, {L"Top", &set.act[TOP], 0, ACTIONS - 1}, {L"Bottom", &set.act[BOTTOM], 0, ACTIONS - 1}, {L"Width", &set.width, 4, 18}, {L"Speed", &set.speed, 40, 200}, {L"TapLeft", &set.tap[0], 0, TAPS - 1}, {L"TapRight", &set.tap[1], 0, TAPS - 1}, {L"Island", &set.island, 0, 1}, {L"BottomTap", &set.bottom, 0, 1}, {L"NeedKey", &set.key, 0, 1}}; }
+std::vector<Item> items() { return {{L"Left", &set.act[LEFT], 0, ACTIONS - 1}, {L"Right", &set.act[RIGHT], 0, ACTIONS - 1}, {L"Top", &set.act[TOP], 0, ACTIONS - 1}, {L"Bottom", &set.act[BOTTOM], 0, ACTIONS - 1}, {L"Width", &set.width, 4, 18}, {L"Speed", &set.speed, 40, 200}, {L"TapLeft", &set.tap[0], 0, TAPS - 1}, {L"TapRight", &set.tap[1], 0, TAPS - 1}, {L"SlidesInIsland", &set.island, 0, 1}, {L"BottomTap", &set.bottom, 0, 1}, {L"NeedKey", &set.key, 0, 1}}; }
 void applySettings() { needKey = set.key && !paused; gest.cfg.edge = (float)set.width; gest.cfg.corners = (set.tap[0] ? 1 : 0) | (set.tap[1] ? 2 : 0); gest.cfg.bottomTap = set.bottom; gest.cfg.enabled = 0; for (int i = 0; i < 4; i++) if (set.act[i]) gest.cfg.enabled |= 1u << i; }
 bool loadSettings() {
   HKEY k; if (RegOpenKeyExW(HKEY_CURRENT_USER, KEY, 0, KEY_READ, &k) && RegOpenKeyExW(HKEY_CURRENT_USER, OLD_KEY, 0, KEY_READ, &k)) return false;   // settings of Kinara, the old name, are used again
@@ -368,7 +368,7 @@ void paint(HWND w) {
 void showSettings() { ShowWindow(mainWnd, SW_SHOWNORMAL); SetForegroundWindow(mainWnd); InvalidateRect(mainWnd, nullptr, FALSE); }
 void tray(DWORD op) { NOTIFYICONDATAW n{}; n.cbSize = sizeof n; n.hWnd = mainWnd; n.uID = 1; n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; n.uCallbackMessage = WM_TRAY; n.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED); wcscpy(n.szTip, paused ? L"Tapu Edge, paused" : L"Tapu Edge"); Shell_NotifyIconW(op, &n); }
 void copyDetails() {
-  std::wstring t = L"Tapu Edge 0.3\r\nTouchpads: " + std::to_wstring(padCount) + L"\r\n" + details + L"Reports: " + std::to_wstring(reports) + L"\r\nTapu island: " + (islandOk ? L"yes" : L"no") + L"\r\nTrigger key: " + (set.key ? L"on" : L"off") + L"\r\nBrightness: " + std::to_wstring(brightNow) + L"\r\nSound: " + (vol.open() ? L"yes" : L"no") + L"\r\n";
+  std::wstring t = L"Tapu Edge 0.3.1\r\nTouchpads: " + std::to_wstring(padCount) + L"\r\n" + details + L"Reports: " + std::to_wstring(reports) + L"\r\nTapu island: " + (islandOk ? L"yes" : L"no") + L"\r\nTrigger key: " + (set.key ? L"on" : L"off") + L"\r\nBrightness: " + std::to_wstring(brightNow) + L"\r\nSound: " + (vol.open() ? L"yes" : L"no") + L"\r\n";
   if (!OpenClipboard(mainWnd)) return; EmptyClipboard(); HGLOBAL m = GlobalAlloc(GMEM_MOVEABLE, (t.size() + 1) * 2); memcpy(GlobalLock(m), t.c_str(), (t.size() + 1) * 2); GlobalUnlock(m); SetClipboardData(CF_UNICODETEXT, m); CloseClipboard(); SetWindowTextW(copyBtn, L"Copied");
 }
 
@@ -438,7 +438,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
   for (int i = 0; i < 2; i++) { tapBox[i] = CreateWindowExW(0, L"COMBOBOX", i ? L"Top right corner" : L"Top left corner", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST, 0, 0, 10, 300, mainWnd, (HMENU)(INT_PTR)(ID_TAP + i), h, nullptr); for (auto n : TAP_NAME) SendMessageW(tapBox[i], CB_ADDSTRING, 0, (LPARAM)n); SendMessageW(tapBox[i], CB_SETCURSEL, set.tap[i], 0); }
   auto bar = [&](int id, int lo, int hi, DWORD v) { HWND t = CreateWindowExW(0, TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_NOTICKS, 0, 0, 10, 10, mainWnd, (HMENU)(INT_PTR)id, h, nullptr); SendMessageW(t, TBM_SETRANGE, TRUE, MAKELPARAM(lo, hi)); SendMessageW(t, TBM_SETPAGESIZE, 0, max(1, (hi - lo) / 8)); SendMessageW(t, TBM_SETPOS, TRUE, v); return t; };
   wWidth = bar(ID_WIDTH, 4, 18, set.width); wSpeed = bar(ID_SPEED, 40, 200, set.speed);
-  const wchar_t* bt[] = {L"Double-tap the bottom edge to play or pause", L"Work only while I hold the ` key (below Esc)", L"Show slides in the Tapu island", L"Start with Windows"}; bool bv[] = {!!set.bottom, !!set.key, !!set.island, atLogin()};
+  const wchar_t* bt[] = {L"Double-tap the bottom edge to play or pause", L"Work only while I hold the ` key (below Esc)", L"Show slides in the Tapu island, not at the edge", L"Start with Windows"}; bool bv[] = {!!set.bottom, !!set.key, !!set.island, atLogin()};
   for (int i = 0; i < 4; i++) { box[i] = CreateWindowExW(0, L"BUTTON", bt[i], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 0, 0, 10, 10, mainWnd, (HMENU)(INT_PTR)(ID_BOTTOM + i), h, nullptr); SendMessageW(box[i], BM_SETCHECK, bv[i], 0); }
   copyBtn = CreateWindowExW(0, L"BUTTON", L"Copy details", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 10, 10, mainWnd, (HMENU)(INT_PTR)ID_COPY, h, nullptr);
   layout(); fonts(mainWnd); findPads();

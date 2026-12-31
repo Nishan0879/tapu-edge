@@ -7,10 +7,10 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 Icon "tapu-edge.ico"
 UninstallIcon "tapu-edge.ico"
-VIProductVersion "0.3.0.0"
+VIProductVersion "0.3.1.0"
 VIAddVersionKey "ProductName" "Tapu Edge"
 VIAddVersionKey "FileDescription" "Tapu Edge installer"
-VIAddVersionKey "FileVersion" "0.3.0"
+VIAddVersionKey "FileVersion" "0.3.1"
 VIAddVersionKey "LegalCopyright" "Nishan Chaulagain, MIT license"
 !include LogicLib.nsh
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TapuEdge"
@@ -48,7 +48,7 @@ Section
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "TapuEdge" '"$INSTDIR\TapuEdge.exe" --hidden'
   ${EndIf}
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "Tapu Edge"
-  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "0.3.0"
+  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "0.3.1"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "Nishan Chaulagain"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\TapuEdge.exe"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
