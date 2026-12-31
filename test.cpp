@@ -4,7 +4,7 @@
 #include <cstdlib>
 int bad = 0; double T = 0;
 struct R { int begin = 0, end = 0, corner = 0, bottom = 0; float sum = 0; Edge e = NO_EDGE; };
-void add(R& r, Event e) { if (e.kind == EV_BEGIN) r.begin++, r.e = e.edge; if (e.kind == EV_END) r.end++; if (e.kind == EV_MOVE) r.sum += e.delta; if (e.kind == EV_CORNER_TAP) r.corner++; if (e.kind == EV_BOTTOM_TAP) r.bottom++; }
+void add(R& r, Event e) { if (e.kind == EV_BEGIN) r.begin++, r.e = e.edge; if (e.kind == EV_END) r.end++; if (e.kind == EV_MOVE) r.sum += e.delta; if (e.kind == EV_CORNER_TAP) r.corner++, r.e = e.edge; if (e.kind == EV_BOTTOM_TAP) r.bottom++; }
 R drag(Gesture& g, float x0, float y0, float x1, float y1, int steps = 40, bool ok = true) { R r; for (int i = 0; i <= steps; i++) { Contact c{1, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps}; add(r, g.frame(&c, 1, T += 8, ok)); } add(r, g.frame(nullptr, 0, T += 8)); T += 1000; return r; }
 R tap(Gesture& g, float x, float y, int n, int gap = 120) { R r; for (int i = 0; i < n; i++) { Contact c{i, x, y}; for (int k = 0; k < 6; k++) add(r, g.frame(&c, 1, T += 10)); add(r, g.frame(nullptr, 0, T += 10)); T += gap; } T += 1000; return r; }
 #define OK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); bad++; } } while (0)
@@ -28,6 +28,8 @@ int main() {
     k.key(true, true, false, 0); OK(k.key(false, true, false, 60) == K::TYPE_FIRST && k.key(true, false, false, 90) == K::PASS);              // fast typing keeps the order
     OK(k.key(true, true, true, 0) == K::PASS && !k.down); OK(k.key(false, true, false, 0) == K::PASS); }                   // Shift, Ctrl or Alt with the key: untouched
   r = tap(g, 100, 5, 2); OK(r.corner == 1 && !r.begin);
+  r = tap(g, 5, 5, 2); OK(!r.corner); g.cfg.corners = 3; r = tap(g, 5, 5, 2); OK(r.corner == 1 && r.e == LEFT); r = tap(g, 100, 5, 2); OK(r.corner == 1 && r.e == RIGHT);
+  { R q; for (float x : {5.f, 100.f}) { Contact c{1, x, 5}; add(q, g.frame(&c, 1, T += 8)); add(q, g.frame(nullptr, 0, T += 60)); T += 100; } OK(!q.corner); T += 1000; }   // two different corners
   r = tap(g, 100, 5, 1); OK(!r.corner); r = tap(g, 100, 5, 2, 600); OK(!r.corner); r = tap(g, 50, 30, 2); OK(!r.corner);
   r = tap(g, 50, 63, 2); OK(!r.bottom); g.cfg.bottomTap = true; r = tap(g, 50, 63, 2); OK(r.bottom == 1); g.cfg.bottomTap = false;
   g.cfg.enabled = 15 & ~(1 << RIGHT); r = drag(g, 102, 60, 102, 10); OK(!r.begin); g.cfg.enabled = 15;

@@ -5,7 +5,7 @@ enum Edge { LEFT, RIGHT, TOP, BOTTOM, NO_EDGE };
 enum Kind { EV_NONE, EV_BEGIN, EV_MOVE, EV_END, EV_CORNER_TAP, EV_BOTTOM_TAP };
 struct Contact { int id; float x, y; };
 struct Event { Kind kind; Edge edge; float delta; };   // delta: up or right is positive
-struct GestureConfig { float edge = 9; unsigned enabled = 15; bool corner = true, bottomTap = false; };
+struct GestureConfig { float edge = 9; unsigned enabled = 15, corners = 2; bool bottomTap = false; };   // corners: 1 = top left, 2 = top right
 
 // The trigger key (the ` key, below Esc). A quick tap still types the character. Hold it to use the edges.
 struct Trigger {
@@ -25,7 +25,7 @@ struct Trigger {
 struct Gesture {
   enum State { IDLE, MAYBE, SLIDE, DEAD } state = IDLE;
   GestureConfig cfg; float w = 105, h = 65;
-  unsigned mask = 0; bool inCorner = false, inBottom = false; Edge edge = NO_EDGE;
+  unsigned mask = 0, inCorner = 0, lastCorner = 0; bool inBottom = false; Edge edge = NO_EDGE;
   int id = 0; float sx = 0, sy = 0, lx = 0, ly = 0, far_ = 0; double t0 = 0, cornerAt = -1e9, bottomAt = -1e9;
 
   // Hold back clicks while a tap in the mute corner is possible.
@@ -35,7 +35,7 @@ struct Gesture {
     Event e{EV_NONE, NO_EDGE, 0};
     if (state == SLIDE) e = {EV_END, edge, 0};
     else if (state == MAYBE && t - t0 < 260 && far_ < 2.5f) {
-      if (inCorner) { if (t0 - cornerAt < 420) { e.kind = EV_CORNER_TAP; cornerAt = -1e9; } else cornerAt = t; }
+      if (inCorner) { if (t0 - cornerAt < 420 && lastCorner == inCorner) { e = {EV_CORNER_TAP, inCorner == 1 ? LEFT : RIGHT, 0}; cornerAt = -1e9; } else { cornerAt = t; lastCorner = inCorner; } }
       else if (inBottom && cfg.bottomTap) { if (t0 - bottomAt < 420) { e.kind = EV_BOTTOM_TAP; bottomAt = -1e9; } else bottomAt = t; }
     }
     state = IDLE; edge = NO_EDGE; return e;
@@ -49,7 +49,7 @@ struct Gesture {
       if (c.y > h - cfg.edge) mask |= 1u << BOTTOM;
       mask &= cfg.enabled;
     }
-    inCorner = allowed && cfg.corner && c.x > w - 15 && c.y < 15;
+    inCorner = allowed && c.y < 15 ? (c.x < 15 ? 1 : c.x > w - 15 ? 2 : 0) & cfg.corners : 0;
     inBottom = allowed && cfg.bottomTap && c.y > h - cfg.edge && c.x > w * .3f && c.x < w * .7f;
     state = mask || inCorner || inBottom ? MAYBE : DEAD;
   }
