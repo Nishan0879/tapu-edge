@@ -1,4 +1,4 @@
-Kinara.exe
+*.exe
+!release/*.exe
 *.res
 *.pdb
-*.exe
