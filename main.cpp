@@ -15,6 +15,7 @@ using std::min; using std::max;
 #include <vector>
 #include <map>
 #include "gesture.h"
+#include "update.h"
 namespace G = Gdiplus;
 
 enum Action { OFF, VOLUME, BRIGHT, MEDIA, TABS, ZOOM, DESKTOPS, ACTIONS };
@@ -23,14 +24,14 @@ const wchar_t* TAP_NAME[] = {L"Off", L"Mute", L"Play or pause", L"Screenshot", L
 const wchar_t* ACTION_NAME[] = {L"Off", L"Volume", L"Screen brightness", L"Video and music position", L"Browser tabs", L"Zoom", L"Switch desktops"};
 const DWORD COLOR[] = {0xff5c6675, 0xff5fd0c0, 0xffffc24b, 0xffff8b7e, 0xffb9a5f5, 0xffa4d45e, 0xff8ccbee};
 const DWORD INK = 0xff0d1420;
-enum { WM_TRAY = WM_APP + 1, WM_BRIGHT, WM_MEDIA, WM_SHOWME, WM_NOTAPU };
-enum { ID_COMBO = 100, ID_TAP = 106, ID_WIDTH = 110, ID_SPEED, ID_BOTTOM, ID_KEY, ID_ISLAND, ID_LOGIN, ID_COPY, ID_OPEN = 200, ID_PAUSE, ID_QUIT, ID_NEW };
-enum { T_HUD = 1, T_WATCH, T_DEMO };
+enum { WM_TRAY = WM_APP + 1, WM_BRIGHT, WM_MEDIA, WM_SHOWME, WM_NOTAPU, WM_UPDATE };
+enum { ID_COMBO = 100, ID_TAP = 106, ID_WIDTH = 110, ID_SPEED, ID_BOTTOM, ID_KEY, ID_ISLAND, ID_LOGIN, ID_COPY, ID_OPEN = 200, ID_PAUSE, ID_QUIT, ID_NEW, ID_AUTO };
+enum { T_HUD = 1, T_WATCH, T_DEMO, T_UPDATE };
 
-struct Settings { DWORD act[4] = {BRIGHT, VOLUME, TABS, MEDIA}, width = 9, speed = 100, tap[2] = {TAP_TAPU, TAP_MUTE}, bottom = 0, key = 1, island = 0; } set;
+struct Settings { DWORD act[4] = {BRIGHT, VOLUME, TABS, MEDIA}, width = 9, speed = 100, tap[2] = {TAP_TAPU, TAP_MUTE}, bottom = 0, key = 1, island = 0, look = 1; } set;
 bool paused = false, demo = false;
 HINSTANCE inst; HWND mainWnd, hudWnd; HANDLE wake; UINT taskbarMsg;
-Gesture gest; Volume vol;
+Gesture gest; Volume vol; Update update;
 std::atomic<int> wantBright{-1}, wantLook{0}, brightNow{-1}; std::atomic<double> wantSeek{-1}; std::atomic<HMONITOR> slideMon{nullptr};
 std::atomic<bool> hold{false}, needKey{true}, keyHeld{false}, keyUsed{false}; bool keyWas = false; std::atomic<ULONGLONG> noClickUntil{0};
 
@@ -39,7 +40,7 @@ double now() { static LARGE_INTEGER f; LARGE_INTEGER c; if (!f.QuadPart) QueryPe
 // ---------- saved settings ----------
 const wchar_t *KEY = L"Software\\TapuEdge", *OLD_KEY = L"Software\\Kinara", *RUN = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 struct Item { const wchar_t* n; DWORD* v; DWORD lo, hi; };
-std::vector<Item> items() { return {{L"Left", &set.act[LEFT], 0, ACTIONS - 1}, {L"Right", &set.act[RIGHT], 0, ACTIONS - 1}, {L"Top", &set.act[TOP], 0, ACTIONS - 1}, {L"Bottom", &set.act[BOTTOM], 0, ACTIONS - 1}, {L"Width", &set.width, 4, 18}, {L"Speed", &set.speed, 40, 200}, {L"TapLeft", &set.tap[0], 0, TAPS - 1}, {L"TapRight", &set.tap[1], 0, TAPS - 1}, {L"SlidesInIsland", &set.island, 0, 1}, {L"BottomTap", &set.bottom, 0, 1}, {L"NeedKey", &set.key, 0, 1}}; }
+std::vector<Item> items() { return {{L"Left", &set.act[LEFT], 0, ACTIONS - 1}, {L"Right", &set.act[RIGHT], 0, ACTIONS - 1}, {L"Top", &set.act[TOP], 0, ACTIONS - 1}, {L"Bottom", &set.act[BOTTOM], 0, ACTIONS - 1}, {L"Width", &set.width, 4, 18}, {L"Speed", &set.speed, 40, 200}, {L"TapLeft", &set.tap[0], 0, TAPS - 1}, {L"TapRight", &set.tap[1], 0, TAPS - 1}, {L"SlidesInIsland", &set.island, 0, 1}, {L"BottomTap", &set.bottom, 0, 1}, {L"NeedKey", &set.key, 0, 1}, {L"LookForUpdates", &set.look, 0, 1}}; }
 void applySettings() { needKey = set.key && !paused; gest.cfg.edge = (float)set.width; gest.cfg.corners = (set.tap[0] ? 1 : 0) | (set.tap[1] ? 2 : 0); gest.cfg.bottomTap = set.bottom; gest.cfg.enabled = 0; for (int i = 0; i < 4; i++) if (set.act[i]) gest.cfg.enabled |= 1u << i; }
 bool loadSettings() {
   HKEY k; if (RegOpenKeyExW(HKEY_CURRENT_USER, KEY, 0, KEY_READ, &k) && RegOpenKeyExW(HKEY_CURRENT_USER, OLD_KEY, 0, KEY_READ, &k)) return false;   // settings of Kinara, the old name, are used again
@@ -327,7 +328,7 @@ void findPads() {
 }
 
 // ---------- settings window: the four choices sit on the four edges ----------
-HWND combo[4], tapBox[2], wWidth, wSpeed, box[4], copyBtn; HFONT font, fontBig; float S = 1; HBRUSH bg;
+HWND combo[4], tapBox[2], wWidth, wSpeed, box[4], copyBtn, newBtn; HFONT font, fontBig; float S = 1; HBRUSH bg;
 const DWORD PAPER = 0xffe3ebef;
 int px(float v) { return int(v * S + .5f); }
 const float PX = 230, PY = 118, PW = 320, PH = 200, WW = 780, WH = 584;
@@ -337,7 +338,7 @@ void layout() {
   put(tapBox[0], 24, PY + 2, 192, 300); put(tapBox[1], PX + PW + 14, PY + 2, 192, 300);
   put(wWidth, 134, 406, 230, 32); put(wSpeed, 134, 446, 230, 32);
   for (int i = 0; i < 4; i++) put(box[i], 420, 398 + i * 30.f, 336, 26);
-  put(copyBtn, WW - 154, WH - 44, 130, 30);
+  put(copyBtn, WW - 154, WH - 44, 130, 30); put(newBtn, WW - 234, 18, 210, 30);
 }
 void fonts(HWND w) {
   if (font) DeleteObject(font);
@@ -367,8 +368,12 @@ void paint(HWND w) {
 }
 void showSettings() { ShowWindow(mainWnd, SW_SHOWNORMAL); SetForegroundWindow(mainWnd); InvalidateRect(mainWnd, nullptr, FALSE); }
 void tray(DWORD op) { NOTIFYICONDATAW n{}; n.cbSize = sizeof n; n.hWnd = mainWnd; n.uID = 1; n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; n.uCallbackMessage = WM_TRAY; n.hIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED); wcscpy(n.szTip, paused ? L"Tapu Edge, paused" : L"Tapu Edge"); Shell_NotifyIconW(op, &n); }
+void balloon(const std::wstring& t) { NOTIFYICONDATAW n{}; n.cbSize = sizeof n; n.hWnd = mainWnd; n.uID = 1; n.uFlags = NIF_INFO; n.dwInfoFlags = NIIF_USER; n.hBalloonIcon = (HICON)LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, 32, 32, LR_SHARED); wcscpy(n.szInfoTitle, L"Tapu Edge"); wcsncpy(n.szInfo, t.c_str(), 250); Shell_NotifyIconW(NIM_MODIFY, &n); }
+// A copy from the installer updates itself. A copy from the zip file opens the download page.
+bool installed() { wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); std::wstring s(p); s = s.substr(0, s.find_last_of(L'\\') + 1) + L"Uninstall.exe"; return GetFileAttributesW(s.c_str()) != INVALID_FILE_ATTRIBUTES; }
+void updateClick() { if (update.state != UP_FOUND && !(update.state == UP_FAILED && !update.next.empty())) update.start(false, true); else if (installed()) update.start(true, true); else ShellExecuteW(mainWnd, L"open", L"https://github.com/Nishan0879/tapu-edge#download", nullptr, nullptr, SW_SHOWNORMAL); }
 void copyDetails() {
-  std::wstring t = L"Tapu Edge 0.3.1\r\nTouchpads: " + std::to_wstring(padCount) + L"\r\n" + details + L"Reports: " + std::to_wstring(reports) + L"\r\nTapu island: " + (islandOk ? L"yes" : L"no") + L"\r\nTrigger key: " + (set.key ? L"on" : L"off") + L"\r\nBrightness: " + std::to_wstring(brightNow) + L"\r\nSound: " + (vol.open() ? L"yes" : L"no") + L"\r\n";
+  std::wstring t = L"Tapu Edge " WIDE(EDGE_VER) L"\r\nTouchpads: " + std::to_wstring(padCount) + L"\r\n" + details + L"Reports: " + std::to_wstring(reports) + L"\r\nTapu island: " + (islandOk ? L"yes" : L"no") + L"\r\nTrigger key: " + (set.key ? L"on" : L"off") + L"\r\nBrightness: " + std::to_wstring(brightNow) + L"\r\nSound: " + (vol.open() ? L"yes" : L"no") + L"\r\n";
   if (!OpenClipboard(mainWnd)) return; EmptyClipboard(); HGLOBAL m = GlobalAlloc(GMEM_MOVEABLE, (t.size() + 1) * 2); memcpy(GlobalLock(m), t.c_str(), (t.size() + 1) * 2); GlobalUnlock(m); SetClipboardData(CF_UNICODETEXT, m); CloseClipboard(); SetWindowTextW(copyBtn, L"Copied");
 }
 
@@ -391,6 +396,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     case WM_TIMER:
       if (a == T_HUD) hudTick();
       if (a == T_DEMO) demoTick();
+      if (a == T_UPDATE) { SetTimer(w, T_UPDATE, 12 * 3600000, nullptr); if (set.look && update.state != UP_FOUND) update.start(false, false); }
       if (a == T_WATCH && gest.state != Gesture::IDLE && now() - lastFrame > 1500) { seenN = 0; handle(gest.lift(now())); hold = false; InvalidateRect(w, nullptr, FALSE); }   // no news from the touchpad: let go
       return 0;
     case WM_COMMAND: {
@@ -398,7 +404,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       if (id >= ID_COMBO && id < ID_COMBO + 4 && code == CBN_SELCHANGE) { set.act[id - ID_COMBO] = (DWORD)SendMessageW((HWND)b, CB_GETCURSEL, 0, 0); saveSettings(); InvalidateRect(w, nullptr, FALSE); }
       if ((id == ID_TAP || id == ID_TAP + 1) && code == CBN_SELCHANGE) { set.tap[id - ID_TAP] = (DWORD)SendMessageW((HWND)b, CB_GETCURSEL, 0, 0); saveSettings(); InvalidateRect(w, nullptr, FALSE); }
       bool on = b && SendMessageW((HWND)b, BM_GETCHECK, 0, 0) == BST_CHECKED;
-      if (id == ID_ISLAND) { set.island = on; saveSettings(); } if (id == ID_NEW) ShellExecuteW(w, L"open", L"https://github.com/Nishan0879/kinara#download", nullptr, nullptr, SW_SHOWNORMAL); if (id == ID_BOTTOM) { set.bottom = on; saveSettings(); } if (id == ID_KEY) { set.key = on; saveSettings(); InvalidateRect(w, nullptr, FALSE); } if (id == ID_LOGIN) setLogin(on); if (id == ID_COPY) copyDetails();
+      if (id == ID_ISLAND) { set.island = on; saveSettings(); } if (id == ID_NEW) { if ((HWND)b != newBtn) showSettings(); updateClick(); } if (id == ID_AUTO) { set.look = !set.look; saveSettings(); } if (id == ID_BOTTOM) { set.bottom = on; saveSettings(); } if (id == ID_KEY) { set.key = on; saveSettings(); InvalidateRect(w, nullptr, FALSE); } if (id == ID_LOGIN) setLogin(on); if (id == ID_COPY) copyDetails();
       if (id == ID_OPEN) showSettings(); if (id == ID_PAUSE) { paused = !paused; applySettings(); tray(NIM_MODIFY); InvalidateRect(w, nullptr, FALSE); } if (id == ID_QUIT) DestroyWindow(w);
       return 0; }
     case WM_HSCROLL: { DWORD v = (DWORD)SendMessageW((HWND)b, TBM_GETPOS, 0, 0); if ((HWND)b == wWidth) set.width = v; else if ((HWND)b == wSpeed) set.speed = v; saveSettings(); InvalidateRect(w, nullptr, FALSE); return 0; }
@@ -406,8 +412,11 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     case WM_ERASEBKGND: return 1;
     case WM_PAINT: paint(w); return 0;
     case WM_DPICHANGED: { S = HIWORD(a) / 96.f; RECT* r = (RECT*)b; SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE); layout(); fonts(w); InvalidateRect(w, nullptr, FALSE); return 0; }
-    case WM_TRAY: if (LOWORD(b) == WM_LBUTTONUP) showSettings();
-      if (LOWORD(b) == WM_RBUTTONUP) { POINT p; GetCursorPos(&p); HMENU mn = CreatePopupMenu(); AppendMenuW(mn, 0, ID_OPEN, L"Settings"); AppendMenuW(mn, paused ? MF_CHECKED : 0, ID_PAUSE, L"Pause"); AppendMenuW(mn, 0, ID_NEW, L"Look for a new version"); AppendMenuW(mn, MF_SEPARATOR, 0, nullptr); AppendMenuW(mn, 0, ID_QUIT, L"Quit Tapu Edge"); SetForegroundWindow(w); TrackPopupMenu(mn, TPM_RIGHTBUTTON, p.x, p.y, 0, w, nullptr); DestroyMenu(mn); }
+    case WM_UPDATE: { SetWindowTextW(newBtn, update.text().c_str()); EnableWindow(newBtn, a != UP_CHECK && a != UP_LOAD && a != UP_INSTALL);
+      static std::string told; if (a == UP_FOUND && !update.asked && told != update.next) { told = update.next; balloon(L"Version " + std::wstring(told.begin(), told.end()) + L" is ready. Click here to see it."); }
+      return 0; }
+    case WM_TRAY: if (LOWORD(b) == WM_LBUTTONUP || LOWORD(b) == NIN_BALLOONUSERCLICK) showSettings();
+      if (LOWORD(b) == WM_RBUTTONUP) { POINT p; GetCursorPos(&p); HMENU mn = CreatePopupMenu(); AppendMenuW(mn, 0, ID_OPEN, L"Settings"); AppendMenuW(mn, paused ? MF_CHECKED : 0, ID_PAUSE, L"Pause"); AppendMenuW(mn, update.busy ? MF_GRAYED : 0, ID_NEW, update.text().c_str()); AppendMenuW(mn, set.look ? MF_CHECKED : 0, ID_AUTO, L"Tell me about new versions"); AppendMenuW(mn, MF_SEPARATOR, 0, nullptr); AppendMenuW(mn, 0, ID_QUIT, L"Quit Tapu Edge"); SetForegroundWindow(w); TrackPopupMenu(mn, TPM_RIGHTBUTTON, p.x, p.y, 0, w, nullptr); DestroyMenu(mn); }
       return 0;
     case WM_NOTAPU: { POINT p; GetCursorPos(&p); hud.mon = MonitorFromPoint(p, MONITOR_DEFAULTTOPRIMARY); hud.edge = TOP; hud.act = TABS; hud.plain = true; hud.text = L"Tapu is not open"; hud.sub.clear(); showHud(1500); return 0; }
     case WM_SHOWME: showSettings(); return 0;
@@ -419,7 +428,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
 
 #ifndef EDGE_TEST
 int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
-  inst = h; int ac; wchar_t** av = CommandLineToArgvW(GetCommandLineW(), &ac); bool hidden = false; for (int i = 1; i < ac; i++) { if (!wcscmp(av[i], L"--hidden")) hidden = true; if (!wcscmp(av[i], L"--demo") && i + 1 < ac) { demo = true; demoEdge = av[i + 1]; } }
+  inst = h; int ac; wchar_t** av = CommandLineToArgvW(GetCommandLineW(), &ac); bool hidden = false, fresh = false; for (int i = 1; i < ac; i++) { if (!wcscmp(av[i], L"--hidden")) hidden = true; if (!wcscmp(av[i], L"--updated")) hidden = fresh = true; if (!wcscmp(av[i], L"--demo") && i + 1 < ac) { demo = true; demoEdge = av[i + 1]; } }
   CreateMutexW(nullptr, FALSE, L"TapuEdgeOneCopy"); if (GetLastError() == ERROR_ALREADY_EXISTS) { if (HWND o = FindWindowW(L"TapuEdgeMain", nullptr)) { AllowSetForegroundWindow(ASFW_ANY); PostMessageW(o, WM_SHOWME, 0, 0); } return 0; }
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); INITCOMMONCONTROLSEX ic{sizeof ic, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES}; InitCommonControlsEx(&ic);
   G::GdiplusStartupInput gi; ULONG_PTR gt; G::GdiplusStartup(&gt, &gi, nullptr);
@@ -441,10 +450,11 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR, int) {
   const wchar_t* bt[] = {L"Double-tap the bottom edge to play or pause", L"Work only while I hold the ` key (below Esc)", L"Show slides in the Tapu island, not at the edge", L"Start with Windows"}; bool bv[] = {!!set.bottom, !!set.key, !!set.island, atLogin()};
   for (int i = 0; i < 4; i++) { box[i] = CreateWindowExW(0, L"BUTTON", bt[i], WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX, 0, 0, 10, 10, mainWnd, (HMENU)(INT_PTR)(ID_BOTTOM + i), h, nullptr); SendMessageW(box[i], BM_SETCHECK, bv[i], 0); }
   copyBtn = CreateWindowExW(0, L"BUTTON", L"Copy details", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 10, 10, mainWnd, (HMENU)(INT_PTR)ID_COPY, h, nullptr);
+  newBtn = CreateWindowExW(0, L"BUTTON", L"Look for a new version", WS_CHILD | WS_VISIBLE | WS_TABSTOP, 0, 0, 10, 10, mainWnd, (HMENU)(INT_PTR)ID_NEW, h, nullptr); update.wnd = mainWnd; update.msg = WM_UPDATE;
   layout(); fonts(mainWnd); findPads();
   RAWINPUTDEVICE rd{0x0D, 0x05, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, mainWnd}; if (!RegisterRawInputDevices(&rd, 1, sizeof rd)) details += L"Raw input failed: " + std::to_wstring(GetLastError()) + L"\r\n";
   wake = CreateEventW(nullptr, FALSE, FALSE, nullptr); CloseHandle(CreateThread(nullptr, 0, worker, nullptr, 0, nullptr)); InitializeCriticalSection(&msgLock); msgWake = CreateEventW(nullptr, FALSE, FALSE, nullptr); CloseHandle(CreateThread(nullptr, 0, islandThread, nullptr, 0, nullptr)); CloseHandle(CreateThread(nullptr, 0, hookThread, nullptr, 0, nullptr));
-  tray(NIM_ADD); SetTimer(mainWnd, T_WATCH, 500, nullptr); if (!known) saveSettings(); if (!hidden) showSettings(); if (demo) SetTimer(mainWnd, T_DEMO, 16, nullptr);
+  tray(NIM_ADD); SetTimer(mainWnd, T_WATCH, 500, nullptr); if (!demo) SetTimer(mainWnd, T_UPDATE, 20000, nullptr); if (fresh) balloon(L"Now you have version " WIDE(EDGE_VER) L"."); if (!known) saveSettings(); if (!hidden) showSettings(); if (demo) SetTimer(mainWnd, T_DEMO, 16, nullptr);
   MSG m; while (GetMessageW(&m, nullptr, 0, 0)) if (!IsDialogMessageW(mainWnd, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
   return 0;
 }
