@@ -24,7 +24,7 @@ jobs:
       - run: bash mac/test.sh ${{ matrix.name }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'result-${{ matrix.name }}', path: test-results }
+        with: { name: 'result-${{ matrix.name }}', path: 'test-results/${{ matrix.name }}*' }
   save:
     needs: [build, test]
     if: always()
