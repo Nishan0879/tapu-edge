@@ -14,7 +14,7 @@ PASS  the app starts
 PASS  the ` key: other programs received a``bc, expected a``bc
 demo slides drawn
 PASS  it finds the island
-FAIL  a double-tap in the left corner opens Tapu
+PASS  a double-tap in the left corner opens Tapu
 Tapu Edge 0.3.1 for Mac
 macOS Version 26.7.3 (Build 25G342)
 Trackpad code: yes, trackpads: 0, frames: 0, size: 105 x 65 mm
