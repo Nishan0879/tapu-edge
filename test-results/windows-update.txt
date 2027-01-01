@@ -1,0 +1,18 @@
+Microsoft Windows Server 2025 Datacenter
+PASS old version installs
+FAIL finds the new version by itself
+button: 
+FAIL refuses a changed file
+PASS starts hidden
+FAIL finds it while hidden
+FAIL installs version 0.4.0
+FAIL starts again by itself
+PASS keeps the settings
+PASS still starts with Windows
+FAIL Windows shows the new version
+PASS one copy only
+FAIL the button answers
+button: 
+PASS silent install does not start it
+PASS uninstalls
+7 failed
