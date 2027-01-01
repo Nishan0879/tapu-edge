@@ -8,7 +8,9 @@
 
 ## Download
 
-Get [Tapu-Edge-Setup.exe](release/Tapu-Edge-Setup.exe) and open it. It does not need administrator rights. If you do not want to install, get [Tapu-Edge.zip](release/Tapu-Edge.zip). The program is not signed, so Windows can show a warning.
+**Windows:** Get [Tapu-Edge-Setup.exe](release/Tapu-Edge-Setup.exe) and open it. It does not need administrator rights. If you do not want to install, get [Tapu-Edge.zip](release/Tapu-Edge.zip). The program is not signed, so Windows can show a warning.
+
+**Mac** (macOS 13 or newer, Apple chip and Intel): get [Tapu-Edge-Mac.zip](release/Tapu-Edge-Mac.zip) and follow "Read me first" in it. The Mac version is new. It was tested on real Macs, but not yet with a real trackpad.
 
 If you have Kinara, Tapu Edge closes it and keeps your settings.
 
