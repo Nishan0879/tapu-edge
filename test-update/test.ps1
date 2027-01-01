@@ -16,7 +16,7 @@ $out = "$PWD\test-results\windows-update.txt"; New-Item -Force -ItemType Directo
 $script:bad = 0
 function Say($s) { Write-Host $s; Add-Content $out $s }
 function Ok($n, $v) { if ($v) { Say "PASS $n" } else { Say "FAIL $n"; $script:bad++ } }
-function Main { [W]::FindWindow('TapuEdgeMain', $null) }
+function Main { [W]::FindWindow('TapuEdgeMain', [NullString]::Value) }
 function Btn { $m = Main; if ($m -eq 0) { return '' }; [W]::Text([W]::GetDlgItem($m, 203)) }
 function Until($sec, $f) { for ($i = 0; $i -lt $sec * 4; $i++) { if (& $f) { return $true }; Start-Sleep -Milliseconds 250 }; $false }
 function Click { [void][W]::PostMessage([W]::GetDlgItem((Main), 203), 245, 0, 0) }
