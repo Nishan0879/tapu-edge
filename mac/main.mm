@@ -374,7 +374,7 @@ static App *theApp;
 // a slide played by the program itself, to test without a trackpad: --demo right|left|top|bottom|mute|tapu
 - (void)demoTick {
   int i = demoStep++; const float W = gest.w, H = gest.h; Contact c{1, 0, 0}; float k = std::min(1.f, i / 45.f);
-  if ([demoEdge isEqual:@"mute"] || [demoEdge isEqual:@"tapu"]) { c = {1, [demoEdge isEqual:@"mute"] ? W - 5 : 5, 5}; frame(&c, i < 28 && i % 14 < 6); if (i > 60) { [demoTimer invalidate]; demo = false; } return; }
+  if ([demoEdge isEqual:@"mute"] || [demoEdge isEqual:@"tapu"]) { c = {1, [demoEdge isEqual:@"mute"] ? W - 5 : 5, 5}; static double t0 = now(); double t = now() - t0; frame(&c, t < 90 || (t > 180 && t < 270)); if (t > 1000) { [demoTimer invalidate]; demo = false; } return; }
   if ([demoEdge isEqual:@"right"]) c = {1, W - 3, H - 12 - k * 36}; else if ([demoEdge isEqual:@"left"]) c = {1, 3, 12 + k * 26}; else if ([demoEdge isEqual:@"top"]) c = {1, 15 + k * 60, 3}; else c = {1, 20 + k * 40, H - 3};
   if (i <= 190) frame(&c, 1); else { frame(nullptr, 0); [demoTimer invalidate]; demo = false; }
 }
