@@ -388,7 +388,7 @@ static App *theApp;
   NSUInteger d = [args indexOfObject:@"--demo"]; if (d != NSNotFound && d + 1 < args.count) { demo = true; demoEdge = args[d + 1]; demoTimer = [NSTimer scheduledTimerWithTimeInterval:1 / 60. target:self selector:@selector(demoTick) userInfo:nil repeats:YES]; }
   if (![args containsObject:@"--hidden"] && (!known || !tapReady || [args containsObject:@"--show"])) [self show];
   [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidWakeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *) { trigger.down = false; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ findTrackpads(true); }); }];
-  [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *) {
+  [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
     static int tick = 0; if (!tapReady && AXIsProcessTrusted() && makeTap()) { tapReady = true; if (self->win) [self texts]; }
     if (!demo && gest.state != Gesture::IDLE && now() - lastFrame > 1500 && !seen.empty()) { Event e = gest.lift(now()); seen.clear(); handle(e); if (hold) finish(); board.needsDisplay = YES; }   // no news from the trackpad: let go
     if (++tick % 5 == 0) findTrackpads(false);
