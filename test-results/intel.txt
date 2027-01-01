@@ -1,0 +1,25 @@
+15.8.3 x86_64
+PASS  finger logic: all gesture tests pass
+PASS  signature is valid
+PASS  both chips: x86_64 arm64
+Tapu Edge 0.3.1 for Mac
+macOS Version 15.8.3 (Build 24H241)
+Trackpad code: yes, trackpads: 0, frames: 0, size: 105 x 65 mm
+Accessibility: yes, key watcher: yes
+Volume: 0.00
+Brightness code: yes, value: -1.00
+Trigger key: 50
+Tapu island: no
+PASS  the app starts
+PASS  the ` key: other programs received a``bc, expected a``bc
+demo slides drawn
+PASS  it finds the island
+PASS  a double-tap in the left corner opens Tapu
+Tapu Edge 0.3.1 for Mac
+macOS Version 15.8.3 (Build 24H241)
+Trackpad code: yes, trackpads: 0, frames: 0, size: 105 x 65 mm
+Accessibility: yes, key watcher: yes
+Volume: 0.00
+Brightness code: yes, value: -1.00
+Trigger key: 50
+Tapu island: no
