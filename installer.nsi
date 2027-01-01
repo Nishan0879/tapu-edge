@@ -1,5 +1,8 @@
 ; Makes Tapu-Edge-Setup.exe. No administrator rights are necessary.
 Unicode true
+!ifndef VER
+  !error "Use build.sh. It gives the version."
+!endif
 Name "Tapu Edge"
 OutFile "Tapu-Edge-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Tapu Edge"
@@ -7,12 +10,13 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 Icon "tapu-edge.ico"
 UninstallIcon "tapu-edge.ico"
-VIProductVersion "0.3.1.0"
+VIProductVersion "${VER}.0"
 VIAddVersionKey "ProductName" "Tapu Edge"
 VIAddVersionKey "FileDescription" "Tapu Edge installer"
-VIAddVersionKey "FileVersion" "0.3.1"
+VIAddVersionKey "FileVersion" "${VER}"
 VIAddVersionKey "LegalCopyright" "Nishan Chaulagain, MIT license"
 !include LogicLib.nsh
+!include FileFunc.nsh
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TapuEdge"
 AutoCloseWindow true
 Page instfiles
@@ -38,6 +42,15 @@ UninstPage instfiles
 Section
   !insertmacro CloseEdge
   SetOutPath $INSTDIR
+  ; the closed program can keep its file for a moment
+  ${For} $1 1 40
+    ClearErrors
+    Delete "$INSTDIR\TapuEdge.exe"
+    ${IfNot} ${Errors}
+      ${Break}
+    ${EndIf}
+    Sleep 200
+  ${Next}
   File "TapuEdge.exe"
   File "LICENSE"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -48,14 +61,20 @@ Section
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "TapuEdge" '"$INSTDIR\TapuEdge.exe" --hidden'
   ${EndIf}
   WriteRegStr HKCU "${UNKEY}" "DisplayName" "Tapu Edge"
-  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "0.3.1"
+  WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VER}"
   WriteRegStr HKCU "${UNKEY}" "Publisher" "Nishan Chaulagain"
   WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\TapuEdge.exe"
   WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "${UNKEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNKEY}" "NoRepair" 1
-  ${IfNot} ${Silent}
+  ; /UPDATE: Tapu Edge started this installer, so start Tapu Edge again
+  ClearErrors
+  ${GetParameters} $2
+  ${GetOptions} $2 "/UPDATE" $3
+  ${IfNot} ${Errors}
+    Exec '"$INSTDIR\TapuEdge.exe" --updated'
+  ${ElseIfNot} ${Silent}
     Exec '"$INSTDIR\TapuEdge.exe"'
   ${EndIf}
 SectionEnd

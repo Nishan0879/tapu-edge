@@ -1,4 +1,5 @@
 *.exe
+!test-update/**/*.exe
 !release/*.exe
 *.res
 *.pdb
