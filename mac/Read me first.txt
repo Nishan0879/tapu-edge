@@ -1,0 +1,37 @@
+TAPU EDGE FOR MAC - the edges of your trackpad become controls
+
+For macOS 13 or newer, Apple chip and Intel.
+
+START
+1. Double-click the zip file. Drag Tapu Edge into the Applications folder.
+2. Double-click Tapu Edge. macOS stops it, because the app is not registered
+   with Apple. Click "Done" (not "Move to Trash").
+3. Open System Settings > Privacy & Security. Scroll down to "Tapu Edge was
+   blocked". Click "Open Anyway" and confirm.
+   Do this only if you got Tapu Edge from a person you trust.
+4. Click "Open Accessibility" in the Tapu Edge window and turn on Tapu Edge.
+   It needs this to see the ` key and to hold the pointer during a slide.
+
+USE
+Hold the ` key (below Esc) and slide one finger along an edge:
+- Right edge: volume
+- Left edge: brightness
+- Bottom edge: move in the song (Spotify, Music) or video (a browser)
+- Top edge: browser tabs
+Hold the ` key and double-tap a corner:
+- Top right: mute
+- Top left: open Tapu
+A quick tap on the ` key still types the character. You can change each edge and
+corner in the window. To open it, click the icon in the menu bar, then Settings.
+
+AFTER AN UPDATE
+macOS can forget the Accessibility permission. Remove Tapu Edge from the list with
+the minus button, and add it again.
+
+LIMITS
+- Brightness works for the built-in screen and Apple displays.
+- Tapu Edge uses parts of macOS that Apple does not document. A new macOS can
+  stop it until there is an update.
+
+PRIVACY
+Tapu Edge does not use the internet and does not save what you type.

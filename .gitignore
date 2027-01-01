@@ -2,3 +2,4 @@
 !release/*.exe
 *.res
 *.pdb
+build/

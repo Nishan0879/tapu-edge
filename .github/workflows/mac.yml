@@ -1,0 +1,43 @@
+name: Mac build and test
+on:
+  push:
+    branches: [mac]
+    paths-ignore: ['test-results/**', 'release/**']
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh mac/build.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: release/Tapu-Edge-Mac.zip }
+  test:
+    needs: build
+    strategy: { fail-fast: false, matrix: { include: [{ os: macos-latest, name: apple-chip }, { os: macos-15-intel, name: intel }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: release }
+      - run: bash mac/test.sh ${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'result-${{ matrix.name }}', path: test-results }
+  save:
+    needs: [build, test]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: release }
+        continue-on-error: true
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'result-*', path: test-results, merge-multiple: true }
+        continue-on-error: true
+      - run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add release test-results; git commit -m "Mac build and test results" && git push || echo "nothing new"
