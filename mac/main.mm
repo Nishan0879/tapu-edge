@@ -367,7 +367,7 @@ static App *theApp;
 - (void)pause { paused = !paused; trigger.down = false; if (hold) finish(); [self menu]; if (win) [self texts]; }
 - (void)news { [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"https://github.com/Nishan0879/kinara#download"]]; }
 - (void)menu {
-  if (!item) { item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength]; NSImage *i = [NSImage imageWithSystemSymbolName:@"rectangle.and.hand.point.up.left.fill" accessibilityDescription:@"Tapu Edge"]; i.template = YES; item.button.image = i; }
+  if (!item) { item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength]; NSImage *i = [NSImage imageWithSystemSymbolName:@"rectangle.and.hand.point.up.left.fill" accessibilityDescription:@"Tapu Edge"]; [i setTemplate:YES]; item.button.image = i; }
   NSMenu *m = [NSMenu new]; [m addItemWithTitle:@"Settings" action:@selector(show) keyEquivalent:@""]; [m addItemWithTitle:paused ? @"Continue" : @"Pause" action:@selector(pause) keyEquivalent:@""]; [m addItemWithTitle:@"Look for a new version" action:@selector(news) keyEquivalent:@""]; [m addItem:NSMenuItem.separatorItem]; [m addItemWithTitle:@"Quit Tapu Edge" action:@selector(terminate:) keyEquivalent:@"q"]; for (NSMenuItem *x in m.itemArray) if (x.action != @selector(terminate:)) x.target = self;
   item.menu = m; item.button.appearsDisabled = paused;
 }
